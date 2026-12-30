@@ -33,7 +33,7 @@ Once the dependencies are satisfied, from the project root, use:
 pip install .
 ```
 
-Using the environment variable `USE_KENLM=0` removes the KenLM dependency but precludes using the decoder with a language model unless you write C++/`pybind11` bindings for your own language model.
+Using the environment variable `USE_KENLM=0` removes the KenLM dependency. The `KenLM` language model is then not available, but the decoder can still be used with `ZeroLM` or with a language model defined in Python (see [Decoding with your own language model](#decoding-with-your-own-language-model)).
 
 Install in editable mode for development:
 ```
@@ -47,7 +47,7 @@ pip install -e .
 ## Python API Documentation
 
 ### Beam Search Decoder
-Bindings for the lexicon and lexicon-free beam search decoders are supported for CTC/ASG models only (no seq2seq model support). Out-of-the-box language model support includes KenLM; users can define custom a language model in Python and use it for decoding; see the [documentation](#define-your-own-language-model-for-beam-search-decoding) below.
+Bindings for the lexicon and lexicon-free beam search decoders are supported for CTC/ASG models only (no seq2seq model support). Out-of-the-box language model support includes KenLM; users can define custom a language model in Python and use it for decoding; see the [documentation](#decoding-with-your-own-language-model) below.
 
 To run decoder one first should define options:
 ```python
@@ -85,7 +85,7 @@ For further details on tokens and lexicon file formats, see the [Data Preparatio
 ```python
 from flashlight.lib.text.dictionary import Dictionary, load_words, create_word_dict
 
-tokens_dict = Dictionary("path/tokens.txt")
+token_dict = Dictionary("path/tokens.txt")
 # for ASG add used repetition symbols, for example
 # token_dict.add_entry("1")
 # token_dict.add_entry("2")
@@ -143,7 +143,7 @@ from flashlight.lib.text.decoder import LexiconDecoder
 
 
 blank_idx = token_dict.get_index("#") # for CTC
-transitions = numpy.zeros((token_dict.index_size(), token_dict.index_size()) # for ASG fill up with correct values
+transitions = numpy.zeros((token_dict.index_size(), token_dict.index_size())) # for ASG fill up with correct values
 is_token_lm = False # we use word-level LM
 decoder = LexiconDecoder(options, trie, lm, sil_idx, blank_idx, unk_idx, transitions, is_token_lm)
 # emissions is numpy.array of emitting model predictions with shape [T, N], where T is time, N is number of tokens
@@ -160,7 +160,7 @@ To store language model state, derive from the `LMState` base class and define a
 
 ```python
 import numpy
-from flashlight.lib.text.decoder import LM
+from flashlight.lib.text.decoder import LM, LMState
 
 
 class MyPyLM(LM):
@@ -215,7 +215,7 @@ All LM states are organized as a trie. We use the `child` method in python to pr
 This language model can be used as follows. Here, we print the state and its additional stored info inside `lm.mapping_states`:
 
 ```python
-custom_lm = MyLM()
+custom_lm = MyPyLM()
 
 state = custom_lm.start(True)
 print(state, custom_lm.mapping_states[state])
@@ -231,7 +231,7 @@ print(state, custom_lm.mapping_states[state], score)
 and for the decoder:
 
 ```python
-decoder = LexiconDecoder(options, trie, custom_lm, sil_idx, blank_inx, unk_idx, transitions, False)
+decoder = LexiconDecoder(options, trie, custom_lm, sil_idx, blank_idx, unk_idx, transitions, False)
 ```
 
 ## Tests and Examples
